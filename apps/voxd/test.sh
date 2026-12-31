@@ -52,7 +52,7 @@ docker run --rm \
   --cap-drop=ALL \
   --security-opt=no-new-privileges:true \
   --entrypoint espeak-ng \
-  "${IMAGE}" --version >/dev/null
+  "${IMAGE}" -q --ipa -v en-us "hello" >/dev/null
 
 echo "==> [3/3] Verifying voxd server /healthz readiness under read-only rootfs"
 TMP_DIR="$(mktemp -d)"
@@ -102,4 +102,10 @@ if [ "${ready}" != "true" ]; then
   exit 1
 fi
 
-echo "voxd smoke test PASSED (GET /healthz -> HTTP ${http_status} on 127.0.0.1:${host_port})."
+readyz_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${host_port}/readyz" || true)"
+if [ "${readyz_status}" != "503" ]; then
+  echo "ERROR: expected GET /readyz -> HTTP 503 with zero configured models, got ${readyz_status:-none}" >&2
+  exit 1
+fi
+
+echo "voxd smoke test PASSED (GET /healthz -> HTTP ${http_status}, GET /readyz -> HTTP ${readyz_status} on 127.0.0.1:${host_port})."

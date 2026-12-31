@@ -2,16 +2,21 @@
 # Container image for voxd (https://github.com/petter-b/voxd):
 # Low-latency, model-swappable Rust speech server (OpenAI Audio REST + Realtime WS).
 
+ARG VOXD_REF=9dd6d3d8e86cbe6891cf3950272499eaf24d55b3
+
 # renovate: datasource=docker depName=rust
 FROM rust:1.94.1-slim-trixie@sha256:cf09adf8c3ebaba10779e5c23ff7fe4df4cccdab8a91f199b0c142c53fef3e1a AS builder
 
-ARG VOXD_REF=9dd6d3d8e86cbe6891cf3950272499eaf24d55b3
+ARG VOXD_REF
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
+# Debian trixie packages are intentionally unpinned to pick up security updates
+# on rebuild (base image digest is pinned above). libssl-dev + pkg-config are
+# required by transitive openssl-sys in Cargo.lock.
 # hadolint ignore=DL3008
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
+RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates curl git g++ pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /src/voxd \
@@ -31,14 +36,14 @@ LABEL org.opencontainers.image.source="https://github.com/petter-b/container-ima
 LABEL org.opencontainers.image.description="voxd Rust speech server (OpenAI Audio REST + Realtime WebSocket)"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 
-ARG VOXD_REF=9dd6d3d8e86cbe6891cf3950272499eaf24d55b3
-
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
+# Debian trixie packages are intentionally unpinned so apt-get upgrade + install
+# pick up current security fixes on rebuild (base image digest is pinned above).
 # hadolint ignore=DL3008
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends \
+RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates ffmpeg espeak-ng libstdc++6 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
