@@ -21,13 +21,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# Replace only Ubuntu's moving apt sources with an immutable snapshot while keeping
-# the pinned base image's signed CUDA repo. Keep gcc, libc6-dev, and python3.12-dev
-# in the runtime image so Triton can compile GPU kernel-launcher stubs.
+# Keep gcc, libc6-dev, and python3.12-dev in the runtime image so Triton can
+# compile GPU kernel-launcher stubs.
 # hadolint ignore=DL3008
-RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources \
-    && printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/20261101T000000Z/\nSuites: noble noble-updates noble-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/ubuntu.sources \
-    && apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates python3.12 python3.12-dev python3.12-venv gcc libc6-dev \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
