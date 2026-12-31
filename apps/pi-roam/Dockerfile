@@ -57,7 +57,7 @@ COPY --from=builder /opt/pi-roam /opt/pi-roam
 RUN ln -s /opt/pi-roam/node_modules/.bin/pi-roam /usr/local/bin/pi-roam
 
 USER 1000:1000
-WORKDIR /data/pi
+WORKDIR /tmp
 
 EXPOSE 8799
 
