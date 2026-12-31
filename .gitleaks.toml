@@ -1,0 +1,11 @@
+title = "container-images gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore immutable digest lockfiles and test fixtures"
+paths = [
+  '''^mise\.lock$''',
+  '''^uv\.lock$''',
+]
