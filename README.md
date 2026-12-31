@@ -1,7 +1,7 @@
 # container-images
 
 Public OCI container images built with GitHub Actions, verified with Trivy and
-per-image smoke tests, attested with SLSA build provenance + SBOM, and kept up
+per-image smoke tests, attested with SLSA build provenance, and kept up
 to date by Renovate.
 
 Published to `ghcr.io/petter-b/container-images/<app>`.
@@ -33,10 +33,13 @@ mise exec -- prek install
 - **Strict static checks:** `hadolint`, `shellcheck`, `shfmt`, `actionlint`,
   `zizmor --persona auditor`, `gitleaks`, `yamllint`, `biome`, `rumdl`, `ruff`,
   `basedpyright` (`strict`), `pytest`, and custom typed `repo_invariants.py`.
-- **Pre-publish verification:** Every PR and `main` build runs a per-image
-  `test.sh` smoke test and a fail-closed Trivy CVE scan before pushing.
-- **Provenance:** Published images include BuildKit SBOM + SLSA provenance
-  metadata and GitHub Artifact Attestations (`gh attestation verify`).
+- **Pre-publish verification (build once, promote by digest):** Every PR and
+  `main` build produces a single `linux/amd64` release-candidate archive, runs
+  the per-image `test.sh` smoke test and a fail-closed Trivy CVE scan on that
+  exact archive, and (on `refs/heads/main` only, after static checks pass)
+  promotes that exact verified artifact by digest to GHCR via `crane`.
+- **Provenance:** Promoted digests receive GitHub Artifact Attestations
+  (`actions/attest-build-provenance`, verifiable with `gh attestation verify`).
 - **Renovate automation:** Patch, minor, and digest updates auto-merge only
   after all static, build, CVE, and smoke-test checks pass. Major updates
   require manual approval.

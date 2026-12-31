@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":approveMajorUpdates",
+    ":automergeRequireAllStatusChecks",
+    ":enableVulnerabilityAlerts",
+    ":semanticCommits"
+  ],
+  "timezone": "Europe/Stockholm",
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 4,
+  "platformAutomerge": true,
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "labels": ["dependencies", "renovate"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track annotated ARG versions in Dockerfiles",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\s+ARG \\S+=(?<currentValue>\\S+)"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Auto-merge digest, pin, patch, and minor updates after all CI checks pass",
+      "matchUpdateTypes": ["pin", "pinDigest", "digest", "patch", "minor"],
+      "automerge": true
+    },
+    {
+      "description": "Require manual review for major updates",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["dependencies", "renovate", "major-update"]
+    },
+    {
+      "description": "Require manual review for GitHub Actions workflow updates",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["major", "minor"],
+      "automerge": false,
+      "labels": ["dependencies", "renovate", "ci-control-plane"]
+    },
+    {
+      "description": "Group Python dev dependencies in pyproject.toml",
+      "matchFileNames": ["pyproject.toml"],
+      "groupName": "python-tooling"
+    },
+    {
+      "description": "Group mise toolchain updates",
+      "matchManagers": ["mise"],
+      "groupName": "mise-toolchain"
+    }
+  ]
+}

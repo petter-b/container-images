@@ -1,0 +1,8 @@
+---
+name: pi-roam
+tag_prefix: v1
+version_arg: PI_ROAM_VERSION
+platforms:
+  - linux/amd64
+trivy_severity: HIGH,CRITICAL
+trivy_ignore_unfixed: true

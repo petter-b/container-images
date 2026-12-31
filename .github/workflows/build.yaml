@@ -1,0 +1,260 @@
+---
+name: Build & Publish Images
+
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "scripts/discover_apps.py"
+      - "scripts/repo_invariants.py"
+      - "scripts/check.sh"
+      - ".github/workflows/build.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/**"
+      - "scripts/discover_apps.py"
+      - "scripts/repo_invariants.py"
+      - "scripts/check.sh"
+      - ".github/workflows/build.yaml"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Specific app directory under apps/ to build (leave empty for all)"
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static_checks:
+    name: Static lint, types, security & invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install locked mise toolchain
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          install: true
+          cache: true
+
+      - name: Sync locked Python environment
+        run: mise exec -- uv sync --locked
+
+      - name: Run fail-closed repository checks
+        run: ./scripts/check.sh
+
+  discover:
+    name: Discover target images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.discover.outputs.matrix }}
+      has_apps: ${{ steps.discover.outputs.has_apps }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install locked mise toolchain
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          install: true
+          cache: true
+
+      - name: Sync locked Python environment
+        run: mise exec -- uv sync --locked
+
+      - name: Compute build matrix
+        id: discover
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          DISPATCH_APP: ${{ github.event.inputs.app }}
+        run: |
+          set -euo pipefail
+          MATRIX="$(mise exec -- uv run --locked python scripts/discover_apps.py \
+            --event-name "${EVENT_NAME}" \
+            --base-sha "${BASE_SHA}" \
+            --head-sha "${HEAD_SHA}" \
+            --dispatch-app "${DISPATCH_APP}")"
+          echo "matrix=${MATRIX}" >> "${GITHUB_OUTPUT}"
+          if [ "${MATRIX}" = "[]" ]; then
+            echo "has_apps=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_apps=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+  verify:
+    name: Build & verify ${{ matrix.app.name }} (linux/amd64)
+    needs:
+      - discover
+    if: needs.discover.outputs.has_apps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.discover.outputs.matrix) }}
+    env:
+      IMAGE_NAME: ghcr.io/petter-b/container-images/${{ matrix.app.name }}
+      APP_DIR: apps/${{ matrix.app.name }}
+      PLATFORMS: ${{ matrix.app.platforms }}
+      TRIVY_SEVERITY: ${{ matrix.app.trivy_severity }}
+      TRIVY_IGNORE_UNFIXED: ${{ matrix.app.trivy_ignore_unfixed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enforce verified architecture matches declared platforms
+        run: |
+          set -euo pipefail
+          if [ "${PLATFORMS}" != "linux/amd64" ]; then
+            echo "ERROR: verify job covers linux/amd64 only, but app declares '${PLATFORMS}'" >&2
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build release-candidate image archive once (linux/amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.APP_DIR }}
+          file: ${{ env.APP_DIR }}/Dockerfile
+          platforms: linux/amd64
+          push: false
+          outputs: type=docker,dest=/tmp/image.tar,name=${{ env.IMAGE_NAME }}:ci-verify
+          cache-from: type=gha,scope=${{ matrix.app.name }}
+
+      - name: Load verified archive into local Docker daemon
+        run: |
+          set -euo pipefail
+          sha256sum /tmp/image.tar > /tmp/image.tar.sha256
+          docker load -i /tmp/image.tar
+
+      - name: Run container smoke test
+        run: |
+          set -euo pipefail
+          "${APP_DIR}/test.sh" "${IMAGE_NAME}:ci-verify"
+
+      - name: Run Trivy vulnerability scan on exact archive
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/image.tar
+          format: table
+          exit-code: "1"
+          ignore-unfixed: ${{ env.TRIVY_IGNORE_UNFIXED == 'true' }}
+          vuln-type: os,library
+          severity: ${{ env.TRIVY_SEVERITY }}
+
+      - name: Upload verified release-candidate archive for main promotion
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-image-${{ matrix.app.name }}
+          path: |
+            /tmp/image.tar
+            /tmp/image.tar.sha256
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Promote verified ${{ matrix.app.name }} to GHCR (linux/amd64)
+    needs:
+      - static_checks
+      - discover
+      - verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      needs.discover.outputs.has_apps == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push verified OCI image and tags to GHCR
+      id-token: write # mint GitHub OIDC token for Sigstore/SLSA provenance signing
+      attestations: write # publish GitHub Artifact Attestations for promoted digest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.discover.outputs.matrix) }}
+    env:
+      IMAGE_NAME: ghcr.io/petter-b/container-images/${{ matrix.app.name }}
+      VERSION_TAG: ${{ matrix.app.version_tag }}
+      MOVING_TAG: ${{ matrix.app.moving_tag }}
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install locked mise toolchain
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          install: true
+          cache: true
+
+      - name: Download verified release-candidate archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-image-${{ matrix.app.name }}
+          path: /tmp
+
+      - name: Verify archive integrity
+        run: |
+          set -euo pipefail
+          sha256sum -c /tmp/image.tar.sha256
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote verified archive to GHCR and tag by digest
+        id: promote
+        run: |
+          set -euo pipefail
+          PUSHED_REF="$(mise exec -- crane push /tmp/image.tar "${IMAGE_NAME}:${VERSION_TAG}")"
+          DIGEST="${PUSHED_REF##*@}"
+          if [[ ! "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "ERROR: unexpected pushed reference '${PUSHED_REF}'" >&2
+            exit 1
+          fi
+          mise exec -- crane tag "${IMAGE_NAME}@${DIGEST}" "${MOVING_TAG}"
+          mise exec -- crane tag "${IMAGE_NAME}@${DIGEST}" "sha-${COMMIT_SHA}"
+          echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate GitHub build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.promote.outputs.digest }}
+          push-to-registry: true
