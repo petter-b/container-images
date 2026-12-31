@@ -8,7 +8,7 @@
     ":semanticCommits"
   ],
   "timezone": "Europe/Stockholm",
-  "minimumReleaseAge": "3 days",
+  "minimumReleaseAge": "14 days",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 4,
   "platformAutomerge": true,
@@ -28,6 +28,11 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Adopt new @earendil-works/pi-roam alpha releases immediately with no cooldown",
+      "matchPackageNames": ["@earendil-works/pi-roam"],
+      "minimumReleaseAge": "0 days"
+    },
     {
       "description": "Auto-merge digest, pin, patch, and minor updates after all CI checks pass",
       "matchUpdateTypes": ["pin", "pinDigest", "digest", "patch", "minor"],
