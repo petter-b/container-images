@@ -86,5 +86,6 @@ echo "==> [12/12] GitHub Actions & secrets security (actionlint, zizmor, gitleak
 run_tool actionlint
 run_tool zizmor --persona auditor .github/workflows
 run_tool gitleaks dir --config .gitleaks.toml --no-banner .
+run_tool gitleaks git --config .gitleaks.toml --no-banner .
 
 echo "ALL CHECKS PASSED."
