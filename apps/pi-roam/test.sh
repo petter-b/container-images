@@ -38,15 +38,17 @@ docker run --rm \
   "${IMAGE}" --help >/dev/null
 
 echo "==> [3/3] Verifying default Pi Roam server readiness under read-only rootfs"
+# Mount writable /data (not /data/pi directly) with separate HOME so /data/pi is
+# a subdirectory owned by Pi Roam rather than a mountpoint root or HOME itself.
 CONTAINER_ID="$(
   docker run -d \
     --user 1000:1000 \
     --read-only \
     --cap-drop=ALL \
     --security-opt=no-new-privileges:true \
-    --tmpfs /data/pi:rw,uid=1000,gid=1000,mode=0700,size=64m \
+    --tmpfs /data:rw,uid=1000,gid=1000,mode=0700,size=64m \
     --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-    --env HOME=/data/pi \
+    --env HOME=/tmp \
     --env TMPDIR=/tmp \
     -p 127.0.0.1::8799 \
     "${IMAGE}"
