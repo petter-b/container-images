@@ -123,6 +123,7 @@ jobs:
       PLATFORMS: ${{ matrix.app.platforms }}
       TRIVY_SEVERITY: ${{ matrix.app.trivy_severity }}
       TRIVY_IGNORE_UNFIXED: ${{ matrix.app.trivy_ignore_unfixed }}
+      TRIVY_EXIT_CODE: ${{ matrix.app.trivy_exit_code }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +169,7 @@ jobs:
         with:
           input: /tmp/image.tar
           format: table
-          exit-code: "1"
+          exit-code: ${{ env.TRIVY_EXIT_CODE }}
           ignore-unfixed: ${{ env.TRIVY_IGNORE_UNFIXED == 'true' }}
           vuln-type: os,library
           severity: ${{ env.TRIVY_SEVERITY }}

@@ -117,6 +117,7 @@ def test_build_matrix_resolves_tags(tmp_path: Path) -> None:
             "platforms": "linux/amd64",
             "trivy_severity": "HIGH,CRITICAL",
             "trivy_ignore_unfixed": "false",
+            "trivy_exit_code": "1",
         }
     ]
 
@@ -131,3 +132,23 @@ def test_select_app_names_workflow_dispatch_unknown_fails(tmp_path: Path) -> Non
             head_sha="HEAD",
             dispatch_app="nonexistent",
         )
+
+
+def test_trivy_report_only_requires_reason(tmp_path: Path) -> None:
+    app_dir = _write_valid_app(tmp_path, "demo")
+    app_yaml = app_dir / "app.yaml"
+    app_yaml.write_text(
+        app_yaml.read_text(encoding="utf-8") + "trivy_fail_on_findings: false\n",
+        encoding="utf-8",
+    )
+    errors = repo_invariants.validate_apps(tmp_path)
+    assert any("trivy_report_only_reason" in err for err in errors)
+
+    app_yaml.write_text(
+        app_yaml.read_text(encoding="utf-8")
+        + 'trivy_report_only_reason: "Upstream runner binaries"\n',
+        encoding="utf-8",
+    )
+    assert repo_invariants.validate_apps(tmp_path) == []
+    matrix = discover_apps.build_matrix(tmp_path, ["demo"])
+    assert matrix[0]["trivy_exit_code"] == "0"
