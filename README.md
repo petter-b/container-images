@@ -12,6 +12,7 @@ Published to `ghcr.io/petter-b/container-images/<app>`.
 | --- | --- | --- | --- |
 | `pi-roam` | `ghcr.io/petter-b/container-images/pi-roam` | `v1-<version>`, `v1` | Pi Roam server (`@earendil-works/pi-roam`) |
 | `ci-runner` | `ghcr.io/petter-b/container-images/ci-runner` | `v1-<ref>`, `v1` | Pre-baked GitHub Actions runner with locked GitOps & lint CLIs |
+| `exl3-tabby` | `ghcr.io/petter-b/container-images/exl3-tabby` | `cuda12.8-sm86-<ref>`, `cuda12.8-sm86` | ExLlamaV3 + TabbyAPI CUDA 12.8.1 inference image (Ampere `sm_86`) |
 
 ## Local Verification
 

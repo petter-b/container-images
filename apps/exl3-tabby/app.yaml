@@ -1,0 +1,15 @@
+---
+name: exl3-tabby
+tag_prefix: cuda12.8-sm86
+version_arg: EXL3_REF
+short_ref_length: 6
+platforms:
+  - linux/amd64
+trivy_severity: HIGH,CRITICAL
+trivy_ignore_unfixed: true
+trivy_fail_on_findings: false
+trivy_report_only_reason: >-
+  Pinned to torch==2.9.0+cu128 (CVE-2026-24747, malicious checkpoint loading)
+  to preserve GPU parity during migration from Homelab build-system; follow-up
+  PR will bump torch>=2.10.0+cu128 and re-enable fail-closed Trivy after GPU
+  verification on k3s-19.
