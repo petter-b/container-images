@@ -24,6 +24,7 @@ class MatrixEntry(TypedDict):
     platforms: str
     trivy_severity: str
     trivy_ignore_unfixed: str
+    trivy_exit_code: str
 
 
 def list_all_apps(repo_root: Path) -> list[str]:
@@ -108,6 +109,7 @@ def build_matrix(repo_root: Path, app_names: list[str]) -> list[MatrixEntry]:
                 platforms=",".join(spec.platforms),
                 trivy_severity=spec.trivy_severity,
                 trivy_ignore_unfixed="true" if spec.trivy_ignore_unfixed else "false",
+                trivy_exit_code="1" if spec.trivy_fail_on_findings else "0",
             )
         )
     return entries

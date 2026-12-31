@@ -29,6 +29,8 @@ ALLOWED_APP_YAML_KEYS = frozenset(
         "platforms",
         "trivy_severity",
         "trivy_ignore_unfixed",
+        "trivy_fail_on_findings",
+        "trivy_report_only_reason",
         "allow_root_user",
         "root_user_reason",
     }
@@ -61,6 +63,8 @@ class AppSpec:
     platforms: tuple[str, ...]
     trivy_severity: str
     trivy_ignore_unfixed: bool
+    trivy_fail_on_findings: bool
+    trivy_report_only_reason: str | None
     allow_root_user: bool
     root_user_reason: str | None
 
@@ -138,6 +142,38 @@ def _parse_short_ref_length(raw: object, rel: str, errors: list[str]) -> int | N
     return raw
 
 
+def _parse_bool_field(
+    data: dict[str, object],
+    key: str,
+    *,
+    default: bool,
+    rel: str,
+    errors: list[str],
+) -> bool:
+    raw = data.get(key, default)
+    if not isinstance(raw, bool):
+        errors.append(f"{rel}: '{key}' must be a boolean")
+        return default
+    return raw
+
+
+def _parse_optional_reason(
+    raw: object,
+    label: str,
+    *,
+    required: bool,
+    trigger_desc: str,
+    errors: list[str],
+) -> str | None:
+    if required and (not isinstance(raw, str) or not raw.strip()):
+        errors.append(f"{label} is required when {trigger_desc}")
+        return None
+    if raw is not None and not isinstance(raw, str):
+        errors.append(f"{label} must be a string")
+        return None
+    return raw
+
+
 def parse_app_spec(app_yaml_path: Path, expected_name: str) -> tuple[AppSpec | None, list[str]]:
     """Parse and validate apps/<name>/app.yaml."""
     errors: list[str] = []
@@ -171,20 +207,29 @@ def parse_app_spec(app_yaml_path: Path, expected_name: str) -> tuple[AppSpec | N
         rel,
         errors,
     )
-
-    trivy_ignore_unfixed = data.get("trivy_ignore_unfixed", False)
-    if not isinstance(trivy_ignore_unfixed, bool):
-        errors.append(f"{rel}: 'trivy_ignore_unfixed' must be a boolean")
-
-    allow_root_user = data.get("allow_root_user", False)
-    if not isinstance(allow_root_user, bool):
-        errors.append(f"{rel}: 'allow_root_user' must be a boolean")
-
-    root_user_reason = data.get("root_user_reason")
-    if allow_root_user and (not isinstance(root_user_reason, str) or not root_user_reason.strip()):
-        errors.append(f"{rel}: 'root_user_reason' is required when allow_root_user is true")
-    if root_user_reason is not None and not isinstance(root_user_reason, str):
-        errors.append(f"{rel}: 'root_user_reason' must be a string")
+    trivy_ignore_unfixed = _parse_bool_field(
+        data, "trivy_ignore_unfixed", default=False, rel=rel, errors=errors
+    )
+    trivy_fail_on_findings = _parse_bool_field(
+        data, "trivy_fail_on_findings", default=True, rel=rel, errors=errors
+    )
+    trivy_report_only_reason = _parse_optional_reason(
+        data.get("trivy_report_only_reason"),
+        f"{rel}: 'trivy_report_only_reason'",
+        required=not trivy_fail_on_findings,
+        trigger_desc="trivy_fail_on_findings is false",
+        errors=errors,
+    )
+    allow_root_user = _parse_bool_field(
+        data, "allow_root_user", default=False, rel=rel, errors=errors
+    )
+    root_user_reason = _parse_optional_reason(
+        data.get("root_user_reason"),
+        f"{rel}: 'root_user_reason'",
+        required=allow_root_user,
+        trigger_desc="allow_root_user is true",
+        errors=errors,
+    )
 
     if errors:
         return None, errors
@@ -197,9 +242,11 @@ def parse_app_spec(app_yaml_path: Path, expected_name: str) -> tuple[AppSpec | N
             short_ref_length=short_ref_length,
             platforms=platforms,
             trivy_severity=trivy_severity,
-            trivy_ignore_unfixed=cast("bool", trivy_ignore_unfixed),
-            allow_root_user=cast("bool", allow_root_user),
-            root_user_reason=cast("str | None", root_user_reason),
+            trivy_ignore_unfixed=trivy_ignore_unfixed,
+            trivy_fail_on_findings=trivy_fail_on_findings,
+            trivy_report_only_reason=trivy_report_only_reason,
+            allow_root_user=allow_root_user,
+            root_user_reason=root_user_reason,
         ),
         [],
     )

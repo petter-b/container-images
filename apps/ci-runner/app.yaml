@@ -1,0 +1,13 @@
+---
+name: ci-runner
+tag_prefix: v1
+version_arg: CI_RUNNER_REF
+platforms:
+  - linux/amd64
+trivy_severity: HIGH,CRITICAL
+trivy_ignore_unfixed: true
+trivy_fail_on_findings: false
+trivy_report_only_reason: >-
+  Bundles official ghcr.io/actions/actions-runner (embedded Node.js/containerd)
+  and third-party pre-compiled Go CLIs whose stdlib CVEs are fixed only upstream;
+  Trivy still runs and publishes the full table in CI for visibility.

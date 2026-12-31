@@ -8,4 +8,6 @@ description = "Ignore immutable digest lockfiles and test fixtures"
 paths = [
   '''^mise\.lock$''',
   '''^uv\.lock$''',
+  '''^apps/.+/mise\.lock$''',
+  '''^apps/.+/\.mise/locks/.+/uv\.lock$''',
 ]
