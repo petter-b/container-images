@@ -1,0 +1,8 @@
+---
+name: ci-runner
+tag_prefix: v1
+version_arg: CI_RUNNER_REF
+platforms:
+  - linux/amd64
+trivy_severity: HIGH,CRITICAL
+trivy_ignore_unfixed: true

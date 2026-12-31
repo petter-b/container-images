@@ -11,6 +11,7 @@ Published to `ghcr.io/petter-b/container-images/<app>`.
 | App | Image | Tag Pattern | Description |
 | --- | --- | --- | --- |
 | `pi-roam` | `ghcr.io/petter-b/container-images/pi-roam` | `v1-<version>`, `v1` | Pi Roam server (`@earendil-works/pi-roam`) |
+| `ci-runner` | `ghcr.io/petter-b/container-images/ci-runner` | `v1-<ref>`, `v1` | Pre-baked GitHub Actions runner with locked GitOps & lint CLIs |
 
 ## Local Verification
 

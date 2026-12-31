@@ -147,6 +147,8 @@ jobs:
           file: ${{ env.APP_DIR }}/Dockerfile
           platforms: linux/amd64
           push: false
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           outputs: type=docker,dest=/tmp/image.tar,name=${{ env.IMAGE_NAME }}:ci-verify
           cache-from: type=gha,scope=${{ matrix.app.name }}
 
