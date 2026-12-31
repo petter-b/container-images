@@ -26,7 +26,7 @@ if [ "${uid_gid}" != "1000:1000" ]; then
   exit 1
 fi
 
-echo "==> [2/3] Verifying pi-roam CLI under read-only rootfs"
+echo "==> [2/3] Verifying pi-roam and gh CLIs under read-only rootfs"
 docker run --rm \
   --user 1000:1000 \
   --read-only \
@@ -36,6 +36,17 @@ docker run --rm \
   --env HOME=/tmp \
   --env TMPDIR=/tmp \
   "${IMAGE}" --help >/dev/null
+
+docker run --rm \
+  --user 1000:1000 \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --env HOME=/tmp \
+  --env TMPDIR=/tmp \
+  --entrypoint gh \
+  "${IMAGE}" --version
 
 echo "==> [3/3] Verifying default Pi Roam server readiness under read-only rootfs"
 # Mount writable /data (not /data/pi directly) with separate HOME so /data/pi is

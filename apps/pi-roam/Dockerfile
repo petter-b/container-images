@@ -2,6 +2,7 @@
 # Container image for Pi Roam (@earendil-works/pi-roam).
 # Multi-stage build on pinned node:26.15.1-trixie-slim:
 #   - builder installs @earendil-works/pi-roam with a pinned ws security override
+#     and downloads + checksum-verifies GitHub CLI (gh)
 #   - runtime installs only ca-certificates + git (for plugins), removes unused
 #     npm/yarn/corepack (eliminating bundled node-tar CVEs), and runs as 1000:1000.
 
@@ -14,12 +15,30 @@ ARG PI_ROAM_VERSION=1.12.0
 # (resolves CVE-2026-162250 and CVE-2026-162251).
 # renovate: datasource=npm depName=ws
 ARG WS_OVERRIDE_VERSION=8.23.4
+# renovate: datasource=github-releases depName=cli/cli
+ARG GH_CLI_VERSION=v2.108.0
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
 WORKDIR /opt/pi-roam
 
-RUN printf '{"private":true,"dependencies":{"@earendil-works/pi-roam":"%s"},"overrides":{"ws":"%s"}}\n' \
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && GH_VER="${GH_CLI_VERSION#v}" \
+    && mkdir -p /tmp/gh-install \
+    && curl -fsSL -o "/tmp/gh-install/gh_${GH_VER}_linux_amd64.tar.gz" \
+      "https://github.com/cli/cli/releases/download/v${GH_VER}/gh_${GH_VER}_linux_amd64.tar.gz" \
+    && curl -fsSL -o /tmp/gh-install/checksums.txt \
+      "https://github.com/cli/cli/releases/download/v${GH_VER}/gh_${GH_VER}_checksums.txt" \
+    && expected_sha="$(awk -v f="gh_${GH_VER}_linux_amd64.tar.gz" '$2 == f { print $1 }' /tmp/gh-install/checksums.txt)" \
+    && test -n "${expected_sha}" \
+    && printf '%s  %s\n' "${expected_sha}" "/tmp/gh-install/gh_${GH_VER}_linux_amd64.tar.gz" | sha256sum --check \
+    && tar -xzf "/tmp/gh-install/gh_${GH_VER}_linux_amd64.tar.gz" -C /tmp/gh-install \
+    && install -m 0755 "/tmp/gh-install/gh_${GH_VER}_linux_amd64/bin/gh" /usr/local/bin/gh \
+    && rm -rf /tmp/gh-install \
+    && printf '{"private":true,"dependencies":{"@earendil-works/pi-roam":"%s"},"overrides":{"ws":"%s"}}\n' \
       "${PI_ROAM_VERSION}" "${WS_OVERRIDE_VERSION}" > package.json \
     && npm install --omit=dev --no-audit --no-fund \
     && npm cache clean --force
@@ -53,6 +72,7 @@ RUN apt-get update \
     && mkdir -p /data/pi \
     && chown 1000:1000 /data/pi
 
+COPY --from=builder /usr/local/bin/gh /usr/local/bin/gh
 COPY --from=builder /opt/pi-roam /opt/pi-roam
 RUN ln -s /opt/pi-roam/node_modules/.bin/pi-roam /usr/local/bin/pi-roam
 
