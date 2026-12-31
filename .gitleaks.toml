@@ -10,4 +10,5 @@ paths = [
   '''^uv\.lock$''',
   '''^apps/.+/mise\.lock$''',
   '''^apps/.+/\.mise/locks/.+/uv\.lock$''',
+  '''^apps/.+/requirements\.lock$''',
 ]
