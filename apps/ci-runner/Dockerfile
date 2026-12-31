@@ -22,6 +22,9 @@ SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 USER 0
 
 ENV MISE_DATA_DIR=/opt/ci-tools/mise \
+    MISE_CONFIG_DIR=/opt/ci-tools/mise \
+    MISE_GLOBAL_CONFIG_FILE=/opt/ci-tools/mise/config.toml \
+    MISE_TRUSTED_CONFIG_PATHS=/opt/ci-tools/mise \
     MISE_CACHE_DIR=/tmp/mise-cache \
     UV_PYTHON_INSTALL_DIR=/opt/ci-tools/uv-python \
     PATH="/opt/ci-tools/mise/shims:/usr/local/bin:${PATH}"
@@ -39,20 +42,21 @@ RUN mkdir -p /tmp/ci-install /opt/ci-tools/mise /opt/ci-tools/uv-python \
     && install -m 0755 /tmp/ci-install/mise/bin/mise /usr/local/bin/mise \
     && rm -rf /tmp/ci-install
 
-# Pre-bake all locked mise.toml tools and uv-managed Python 3.12.
-# github_token (read-only GITHUB_TOKEN in CI) avoids GitHub API rate limits.
-COPY mise.toml mise.lock /tmp/mise-src/
-COPY .mise /tmp/mise-src/.mise
+# Pre-bake all locked mise.toml tools into the global mise config and install
+# uv-managed Python 3.12. github_token (read-only GITHUB_TOKEN in CI) avoids
+# GitHub API rate limits on public release downloads.
+COPY mise.toml /opt/ci-tools/mise/config.toml
+COPY mise.lock /opt/ci-tools/mise/mise.lock
+COPY .mise /opt/ci-tools/mise/.mise
 RUN --mount=type=secret,id=github_token,required=false \
     if [ -r /run/secrets/github_token ]; then \
       GITHUB_TOKEN="$(cat /run/secrets/github_token)"; \
       export GITHUB_TOKEN; \
     fi \
-    && MISE_CONFIG_FILE=/tmp/mise-src/mise.toml mise trust /tmp/mise-src/mise.toml \
-    && MISE_CONFIG_FILE=/tmp/mise-src/mise.toml mise install --locked \
+    && mise install --locked \
     && mise reshim \
     && uv python install 3.12 \
     && chown -R 1001:1001 /opt/ci-tools \
-    && rm -rf /tmp/mise-src /tmp/mise-cache
+    && rm -rf /tmp/mise-cache
 
 USER 1001:1001
