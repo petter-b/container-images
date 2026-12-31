@@ -110,7 +110,7 @@ jobs:
       - discover
     if: needs.discover.outputs.has_apps == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:

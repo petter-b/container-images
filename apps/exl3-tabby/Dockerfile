@@ -5,7 +5,7 @@
 FROM nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:e711c99333fdfe8ae1e677b4972be6c5021f0128a1d31f775c7e58d88921b6a9
 
 LABEL org.opencontainers.image.source="https://github.com/petter-b/container-images"
-LABEL org.opencontainers.image.description="ExLlamaV3 + TabbyAPI CUDA 12.8.1 inference container image"
+LABEL org.opencontainers.image.description="ExLlamaV3 + TabbyAPI CUDA 12.8.1 inference image (Ampere sm_86)"
 LABEL org.opencontainers.image.licenses="MIT"
 
 ARG EXL3_REF=ae654789ee8e6d836c6f9ff9f9fec0200454c850
@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/venv/bin:/usr/local/cuda/bin:$PATH \
     TORCH_CUDA_ARCH_LIST=8.6 \
     CUDA_HOME=/usr/local/cuda \
-    MAX_JOBS=2 \
+    MAX_JOBS=4 \
     PYTHONUNBUFFERED=1
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]

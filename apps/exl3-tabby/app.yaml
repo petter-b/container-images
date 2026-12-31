@@ -1,6 +1,6 @@
 ---
 name: exl3-tabby
-tag_prefix: exl3-1.7.6
+tag_prefix: cuda12.8-sm86
 version_arg: EXL3_REF
 short_ref_length: 6
 platforms:
