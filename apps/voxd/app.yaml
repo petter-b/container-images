@@ -1,0 +1,9 @@
+---
+name: voxd
+tag_prefix: v0
+version_arg: VOXD_REF
+short_ref_length: 7
+platforms:
+  - linux/amd64
+trivy_severity: HIGH,CRITICAL
+trivy_ignore_unfixed: true
