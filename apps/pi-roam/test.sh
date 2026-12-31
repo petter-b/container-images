@@ -69,7 +69,9 @@ for _ in $(seq 1 30); do
     exit 1
   fi
   http_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${host_port}/" || true)"
-  if [[ "${http_status}" =~ ^[23][0-9]{2}$ ]]; then
+  # Unauthenticated GET / on a fresh Pi Roam server returns 403 (owner sign-in required).
+  # Accept 200/302/401/403 and reject 404 or any 5xx error.
+  if [[ "${http_status}" =~ ^(200|302|401|403)$ ]]; then
     ready=true
     break
   fi
@@ -77,7 +79,7 @@ for _ in $(seq 1 30); do
 done
 
 if [ "${ready}" != "true" ]; then
-  echo "ERROR: pi-roam server did not return 2xx/3xx on port ${host_port} within 30s (last status: ${http_status:-none})" >&2
+  echo "ERROR: pi-roam server did not return expected HTTP status (200/302/401/403) on port ${host_port} within 30s (last status: ${http_status:-none})" >&2
   exit 1
 fi
 
