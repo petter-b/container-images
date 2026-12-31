@@ -12,7 +12,7 @@ SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-      ca-certificates curl git g++ pkg-config \
+      ca-certificates curl git g++ pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /src/voxd \
     && curl -fsSL "https://codeload.github.com/petter-b/voxd/tar.gz/${VOXD_REF}" -o /tmp/voxd.tar.gz \
