@@ -17,7 +17,8 @@ import yaml
 
 EXPECTED_SOURCE_URL = "https://github.com/petter-b/container-images"
 MIN_SHORT_REF_LENGTH = 4
-VALID_PLATFORMS = frozenset({"linux/amd64", "linux/arm64"})
+# Only architectures actively built, smoke-tested, and Trivy-scanned in CI.
+VALID_PLATFORMS = frozenset({"linux/amd64"})
 VALID_TRIVY_SEVERITIES = frozenset({"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"})
 ALLOWED_APP_YAML_KEYS = frozenset(
     {

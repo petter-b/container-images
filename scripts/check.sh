@@ -16,13 +16,18 @@ run_tool() {
 
 require_tool() {
   local tool="$1"
-  if ! run_tool command -v "${tool}" >/dev/null 2>&1; then
+  if command -v mise >/dev/null 2>&1; then
+    if ! mise which "${tool}" >/dev/null 2>&1; then
+      printf 'ERROR: required tool "%s" not found. Run: mise install && uv sync --locked\n' "${tool}" >&2
+      exit 1
+    fi
+  elif ! command -v "${tool}" >/dev/null 2>&1; then
     printf 'ERROR: required tool "%s" not found. Run: mise install && uv sync --locked\n' "${tool}" >&2
     exit 1
   fi
 }
 
-for tool in uv ruff basedpyright hadolint shellcheck shfmt yamllint biome rumdl actionlint zizmor gitleaks; do
+for tool in uv ruff basedpyright hadolint shellcheck shfmt yamllint biome rumdl actionlint zizmor gitleaks crane; do
   require_tool "${tool}"
 done
 

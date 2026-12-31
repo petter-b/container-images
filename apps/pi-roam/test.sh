@@ -1,19 +1,34 @@
 #!/usr/bin/env bash
 # Smoke test for apps/pi-roam. Mirrors the hardened read-only rootfs runtime
-# contract used in Kubernetes (non-root UID 1000, read-only rootfs, /tmp tmpfs).
+# contract used in Kubernetes (non-root UID/GID 1000:1000, read-only rootfs,
+# writable /data/pi and /tmp) and verifies bounded server startup readiness.
 set -euo pipefail
 
 IMAGE="${1:?usage: test.sh <image-ref>}"
+CONTAINER_ID=""
 
-echo "==> Verifying non-root UID/GID"
+cleanup() {
+  local exit_code=$?
+  if [ -n "${CONTAINER_ID}" ]; then
+    if [ "${exit_code}" -ne 0 ]; then
+      echo "==> Container logs on failure:" >&2
+      docker logs "${CONTAINER_ID}" >&2 || true
+    fi
+    docker rm -f "${CONTAINER_ID}" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+echo "==> [1/3] Verifying non-root UID/GID"
 uid_gid="$(docker run --rm --entrypoint id "${IMAGE}" -u):$(docker run --rm --entrypoint id "${IMAGE}" -g)"
 if [ "${uid_gid}" != "1000:1000" ]; then
   echo "ERROR: expected UID:GID 1000:1000, got ${uid_gid}" >&2
   exit 1
 fi
 
-echo "==> Verifying pi-roam CLI under read-only rootfs"
+echo "==> [2/3] Verifying pi-roam CLI under read-only rootfs"
 docker run --rm \
+  --user 1000:1000 \
   --read-only \
   --cap-drop=ALL \
   --security-opt=no-new-privileges:true \
@@ -22,4 +37,44 @@ docker run --rm \
   --env TMPDIR=/tmp \
   "${IMAGE}" --help >/dev/null
 
-echo "pi-roam smoke test PASSED."
+echo "==> [3/3] Verifying default Pi Roam server readiness under read-only rootfs"
+CONTAINER_ID="$(
+  docker run -d \
+    --user 1000:1000 \
+    --read-only \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges:true \
+    --tmpfs /data/pi:rw,uid=1000,gid=1000,mode=0700,size=64m \
+    --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+    --env HOME=/data/pi \
+    --env TMPDIR=/tmp \
+    -p 127.0.0.1::8799 \
+    "${IMAGE}"
+)"
+
+host_port="$(docker port "${CONTAINER_ID}" 8799/tcp | head -n 1 | awk -F: '{print $NF}')"
+if [ -z "${host_port}" ]; then
+  echo "ERROR: failed to resolve mapped host port for 8799/tcp" >&2
+  exit 1
+fi
+
+ready=false
+for _ in $(seq 1 30); do
+  running="$(docker inspect -f '{{.State.Running}}' "${CONTAINER_ID}" 2>/dev/null || echo false)"
+  if [ "${running}" != "true" ]; then
+    echo "ERROR: pi-roam container exited before becoming ready" >&2
+    exit 1
+  fi
+  if curl -sS -o /dev/null --max-time 2 "http://127.0.0.1:${host_port}/"; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+
+if [ "${ready}" != "true" ]; then
+  echo "ERROR: pi-roam server did not become ready on port ${host_port} within 30s" >&2
+  exit 1
+fi
+
+echo "pi-roam smoke test PASSED (server ready on 127.0.0.1:${host_port})."
