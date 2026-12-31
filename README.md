@@ -1,7 +1,7 @@
 # container-images
 
 Public OCI container images built with GitHub Actions, verified with Trivy and
-per-image smoke tests, attested with SLSA build provenance + SBOM, and kept up
+per-image smoke tests, attested with SLSA build provenance, and kept up
 to date by Renovate.
 
 Published to `ghcr.io/petter-b/container-images/<app>`.

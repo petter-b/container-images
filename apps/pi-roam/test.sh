@@ -61,13 +61,15 @@ if [ -z "${host_port}" ]; then
 fi
 
 ready=false
+http_status=""
 for _ in $(seq 1 30); do
   running="$(docker inspect -f '{{.State.Running}}' "${CONTAINER_ID}" 2>/dev/null || echo false)"
   if [ "${running}" != "true" ]; then
     echo "ERROR: pi-roam container exited before becoming ready" >&2
     exit 1
   fi
-  if curl -sS -o /dev/null --max-time 2 "http://127.0.0.1:${host_port}/"; then
+  http_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${host_port}/" || true)"
+  if [[ "${http_status}" =~ ^[23][0-9]{2}$ ]]; then
     ready=true
     break
   fi
@@ -75,8 +77,8 @@ for _ in $(seq 1 30); do
 done
 
 if [ "${ready}" != "true" ]; then
-  echo "ERROR: pi-roam server did not become ready on port ${host_port} within 30s" >&2
+  echo "ERROR: pi-roam server did not return 2xx/3xx on port ${host_port} within 30s (last status: ${http_status:-none})" >&2
   exit 1
 fi
 
-echo "pi-roam smoke test PASSED (server ready on 127.0.0.1:${host_port})."
+echo "pi-roam smoke test PASSED (server ready on 127.0.0.1:${host_port}, HTTP ${http_status})."

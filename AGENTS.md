@@ -43,5 +43,5 @@ This repository builds and publishes public OCI container images to
 3. For Python script changes, use `uv run` (never mutate global Python).
 4. On PR, GitHub Actions runs `ci.yaml` and builds + scans + smoke-tests only
    the changed `apps/<name>/` images (`push: false`). Merging to `main` builds,
-   scans, smoke-tests, pushes to GHCR, and attaches SBOM + SLSA build provenance
-   attestations.
+   scans, smoke-tests, promotes the verified digest to GHCR, and attaches SLSA
+   build provenance attestations.
