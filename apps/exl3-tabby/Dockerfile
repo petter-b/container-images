@@ -22,9 +22,12 @@ ENV DEBIAN_FRONTEND=noninteractive \
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
 # Keep gcc, libc6-dev, and python3.12-dev in the runtime image so Triton can
-# compile GPU kernel-launcher stubs.
+# compile GPU kernel-launcher stubs. Upgrade base OS packages to pick up
+# Ubuntu 24.04 security fixes.
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
       ca-certificates python3.12 python3.12-dev python3.12-venv gcc libc6-dev \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
