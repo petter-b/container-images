@@ -379,15 +379,18 @@ def _validate_trivyignore_entry(
         errors.append(f"{label}: 'id' must be a valid CVE or GHSA identifier")
 
     expired_at = entry.get("expired_at")
-    valid_date = isinstance(expired_at, dt.date) and not isinstance(expired_at, dt.datetime)
-    if isinstance(expired_at, str):
+    parsed_date: dt.date | None = None
+    if isinstance(expired_at, dt.date) and not isinstance(expired_at, dt.datetime):
+        parsed_date = expired_at
+    elif isinstance(expired_at, str):
         try:
-            dt.date.fromisoformat(expired_at)
-            valid_date = True
+            parsed_date = dt.date.fromisoformat(expired_at)
         except ValueError:
-            valid_date = False
-    if not valid_date:
+            parsed_date = None
+    if parsed_date is None:
         errors.append(f"{label}: 'expired_at' must be an ISO date (YYYY-MM-DD)")
+    elif parsed_date < dt.datetime.now(tz=dt.UTC).date():
+        errors.append(f"{label}: 'expired_at' ({parsed_date.isoformat()}) is in the past")
 
     statement = entry.get("statement")
     if not isinstance(statement, str) or not statement.strip():

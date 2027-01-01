@@ -2,7 +2,7 @@
 # Temporary, path-scoped Trivy exceptions for node-tar@7.5.22 bundled inside
 # Node's runtime npm (required by Pi Roam to install git plugin dependencies).
 # Upstream npm@12.2.3 has not yet migrated to tar@8.x; remove this file once
-# upstream npm ships tar>=8.0.2. All other packages (Debian OS, pi-roam, ws,
+# upstream npm ships tar>=8.0.0. All other packages (Debian OS, pi-roam, ws,
 # gh) remain 100% fail-closed.
 vulnerabilities:
   - id: CVE-2026-140118

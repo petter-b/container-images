@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import stat
 import sys
 from pathlib import Path
@@ -167,6 +168,7 @@ def test_trivyignore_requires_expiry_paths_and_statement(tmp_path: Path) -> None
     assert any("statement" in err for err in errors)
     assert any("paths" in err for err in errors)
 
+    future_date = (dt.datetime.now(tz=dt.UTC).date() + dt.timedelta(days=30)).isoformat()
     ignore_file.write_text(
         "\n".join(
             [
@@ -175,7 +177,7 @@ def test_trivyignore_requires_expiry_paths_and_statement(tmp_path: Path) -> None
                 "  - id: CVE-2026-140118",
                 "    paths:",
                 "      - usr/local/lib/node_modules/npm/node_modules/tar/package.json",
-                "    expired_at: 2027-04-01",
+                f"    expired_at: {future_date}",
                 '    statement: "Upstream npm bundles tar@7.5.22"',
             ]
         )
@@ -185,3 +187,21 @@ def test_trivyignore_requires_expiry_paths_and_statement(tmp_path: Path) -> None
     assert repo_invariants.validate_apps(tmp_path) == []
     matrix = discover_apps.build_matrix(tmp_path, ["demo"])
     assert matrix[0]["trivy_ignorefile"] == "apps/demo/.trivyignore.yaml"
+
+    ignore_file.write_text(
+        "\n".join(
+            [
+                "---",
+                "vulnerabilities:",
+                "  - id: CVE-2026-140118",
+                "    paths:",
+                "      - usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+                "    expired_at: 2020-01-01",
+                '    statement: "Expired exception"',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    past_errors = repo_invariants.validate_apps(tmp_path)
+    assert any("in the past" in err for err in past_errors)
