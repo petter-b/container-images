@@ -118,6 +118,7 @@ def test_build_matrix_resolves_tags(tmp_path: Path) -> None:
             "trivy_severity": "HIGH,CRITICAL",
             "trivy_ignore_unfixed": "false",
             "trivy_exit_code": "1",
+            "trivy_ignorefile": "",
         }
     ]
 
@@ -152,3 +153,35 @@ def test_trivy_report_only_requires_reason(tmp_path: Path) -> None:
     assert repo_invariants.validate_apps(tmp_path) == []
     matrix = discover_apps.build_matrix(tmp_path, ["demo"])
     assert matrix[0]["trivy_exit_code"] == "0"
+
+
+def test_trivyignore_requires_expiry_paths_and_statement(tmp_path: Path) -> None:
+    app_dir = _write_valid_app(tmp_path, "demo")
+    ignore_file = app_dir / ".trivyignore.yaml"
+    ignore_file.write_text(
+        "---\nvulnerabilities:\n  - id: CVE-2026-140118\n",
+        encoding="utf-8",
+    )
+    errors = repo_invariants.validate_apps(tmp_path)
+    assert any("expired_at" in err for err in errors)
+    assert any("statement" in err for err in errors)
+    assert any("paths" in err for err in errors)
+
+    ignore_file.write_text(
+        "\n".join(
+            [
+                "---",
+                "vulnerabilities:",
+                "  - id: CVE-2026-140118",
+                "    paths:",
+                "      - usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+                "    expired_at: 2027-04-01",
+                '    statement: "Upstream npm bundles tar@7.5.22"',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert repo_invariants.validate_apps(tmp_path) == []
+    matrix = discover_apps.build_matrix(tmp_path, ["demo"])
+    assert matrix[0]["trivy_ignorefile"] == "apps/demo/.trivyignore.yaml"
