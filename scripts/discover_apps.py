@@ -25,6 +25,7 @@ class MatrixEntry(TypedDict):
     trivy_severity: str
     trivy_ignore_unfixed: str
     trivy_exit_code: str
+    trivy_ignorefile: str
 
 
 def list_all_apps(repo_root: Path) -> list[str]:
@@ -101,6 +102,10 @@ def build_matrix(repo_root: Path, app_names: list[str]) -> list[MatrixEntry]:
             if spec.short_ref_length is not None
             else raw_version
         )
+        trivyignore_path = app_dir / ".trivyignore.yaml"
+        trivy_ignorefile = (
+            f"apps/{spec.name}/.trivyignore.yaml" if trivyignore_path.is_file() else ""
+        )
         entries.append(
             MatrixEntry(
                 name=spec.name,
@@ -110,6 +115,7 @@ def build_matrix(repo_root: Path, app_names: list[str]) -> list[MatrixEntry]:
                 trivy_severity=spec.trivy_severity,
                 trivy_ignore_unfixed="true" if spec.trivy_ignore_unfixed else "false",
                 trivy_exit_code="1" if spec.trivy_fail_on_findings else "0",
+                trivy_ignorefile=trivy_ignorefile,
             )
         )
     return entries

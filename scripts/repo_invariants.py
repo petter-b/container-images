@@ -6,6 +6,7 @@ so humans and AI agents get immediate, actionable feedback on violations.
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 import sys
@@ -50,6 +51,8 @@ LABEL_DESC_RE = re.compile(r'org\.opencontainers\.image\.description="([^"]+)"')
 LABEL_LICENSE_RE = re.compile(r'org\.opencontainers\.image\.licenses="([^"]+)"')
 PINNED_ACTION_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 LATEST_TAG_RE = re.compile(r":latest(?:\b|$)")
+VULN_ID_RE = re.compile(r"^(?:CVE-\d{4}-\d{4,}|GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4})$")
+ALLOWED_TRIVYIGNORE_ENTRY_KEYS = frozenset({"id", "paths", "expired_at", "statement"})
 
 
 @dataclass(frozen=True)
@@ -356,6 +359,78 @@ def validate_dockerfile(dockerfile_path: Path, spec: AppSpec) -> list[str]:
     return scan.errors
 
 
+def _validate_trivyignore_entry(
+    entry_raw: object,
+    label: str,
+    errors: list[str],
+) -> None:
+    try:
+        entry = _as_str_dict(entry_raw, label)
+    except TypeError as exc:
+        errors.append(str(exc))
+        return
+
+    unknown = sorted(set(entry) - ALLOWED_TRIVYIGNORE_ENTRY_KEYS)
+    if unknown:
+        errors.append(f"{label}: unknown keys {unknown}")
+
+    vuln_id = entry.get("id")
+    if not isinstance(vuln_id, str) or not VULN_ID_RE.fullmatch(vuln_id):
+        errors.append(f"{label}: 'id' must be a valid CVE or GHSA identifier")
+
+    expired_at = entry.get("expired_at")
+    parsed_date: dt.date | None = None
+    if isinstance(expired_at, dt.date) and not isinstance(expired_at, dt.datetime):
+        parsed_date = expired_at
+    elif isinstance(expired_at, str):
+        try:
+            parsed_date = dt.date.fromisoformat(expired_at)
+        except ValueError:
+            parsed_date = None
+    if parsed_date is None:
+        errors.append(f"{label}: 'expired_at' must be an ISO date (YYYY-MM-DD)")
+    elif parsed_date < dt.datetime.now(tz=dt.UTC).date():
+        errors.append(f"{label}: 'expired_at' ({parsed_date.isoformat()}) is in the past")
+
+    statement = entry.get("statement")
+    if not isinstance(statement, str) or not statement.strip():
+        errors.append(f"{label}: non-empty 'statement' is required")
+
+    paths = entry.get("paths")
+    if not isinstance(paths, list) or not paths:
+        errors.append(f"{label}: non-empty 'paths' list is required to scope ignore")
+    else:
+        errors.extend(
+            f"{label}: each entry in 'paths' must be a non-empty string"
+            for path_item in cast("list[object]", paths)
+            if not isinstance(path_item, str) or not path_item.strip()
+        )
+
+
+def validate_trivyignore(trivyignore_path: Path) -> list[str]:
+    """Validate optional apps/<name>/.trivyignore.yaml is path-scoped and expiring."""
+    rel = trivyignore_path.as_posix()
+    try:
+        loaded: object = yaml.safe_load(trivyignore_path.read_text(encoding="utf-8"))
+        data = _as_str_dict(loaded, rel)
+    except (OSError, yaml.YAMLError, TypeError) as exc:
+        return [f"{rel}: failed to parse YAML: {exc}"]
+
+    errors: list[str] = []
+    unknown_top = sorted(set(data) - {"vulnerabilities"})
+    if unknown_top:
+        errors.append(f"{rel}: only 'vulnerabilities' top-level key is allowed, got {unknown_top}")
+
+    vulns = data.get("vulnerabilities")
+    if not isinstance(vulns, list) or not vulns:
+        errors.append(f"{rel}: 'vulnerabilities' must be a non-empty list")
+        return errors
+
+    for idx, entry_raw in enumerate(cast("list[object]", vulns), start=1):
+        _validate_trivyignore_entry(entry_raw, f"{rel}: vulnerabilities[{idx}]", errors)
+    return errors
+
+
 def validate_apps(repo_root: Path) -> list[str]:
     """Validate every app directory under apps/."""
     apps_dir = repo_root / "apps"
@@ -388,6 +463,10 @@ def validate_apps(repo_root: Path) -> list[str]:
             errors.append(f"{app_dir.as_posix()}: missing test.sh smoke test")
         elif not os.access(test_script, os.X_OK):
             errors.append(f"{test_script.as_posix()}: must be executable (chmod +x)")
+
+        trivyignore = app_dir / ".trivyignore.yaml"
+        if trivyignore.is_file():
+            errors.extend(validate_trivyignore(trivyignore))
 
     return errors
 
