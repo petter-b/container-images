@@ -3,12 +3,6 @@ name: Build & Publish Images
 
 on:
   pull_request:
-    paths:
-      - "apps/**"
-      - "scripts/discover_apps.py"
-      - "scripts/repo_invariants.py"
-      - "scripts/check.sh"
-      - ".github/workflows/build.yaml"
   push:
     branches:
       - main
@@ -263,3 +257,31 @@ jobs:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.promote.outputs.digest }}
           push-to-registry: true
+
+  image_verification_gate:
+    name: Image verification gate
+    needs:
+      - discover
+      - verify
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Enforce discover and verify results
+        env:
+          DISCOVER_RESULT: ${{ needs.discover.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          HAS_APPS: ${{ needs.discover.outputs.has_apps }}
+        run: |
+          set -euo pipefail
+          if [ "${DISCOVER_RESULT}" != "success" ]; then
+            echo "ERROR: discover job result was '${DISCOVER_RESULT}'" >&2
+            exit 1
+          fi
+          if [ "${HAS_APPS}" = "true" ] && [ "${VERIFY_RESULT}" != "success" ]; then
+            echo "ERROR: verify job result was '${VERIFY_RESULT}'" >&2
+            exit 1
+          fi
+          echo "Image verification gate PASSED (has_apps=${HAS_APPS}, verify=${VERIFY_RESULT})."
