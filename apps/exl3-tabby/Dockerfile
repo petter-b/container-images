@@ -2,7 +2,7 @@
 # CUDA 12.8.1 runtime image for ExLlamaV3 + TabbyAPI (sm_86).
 
 # renovate: datasource=docker depName=nvidia/cuda
-FROM nvidia/cuda:12.9.2-base-ubuntu24.04@sha256:8e15873cf701d05aca701940505fa02528bc1ac8bd6157ae25b45f3006c75b46
+FROM nvidia/cuda:12.8.1-base-ubuntu24.04@sha256:e711c99333fdfe8ae1e677b4972be6c5021f0128a1d31f775c7e58d88921b6a9
 
 LABEL org.opencontainers.image.source="https://github.com/petter-b/container-images"
 LABEL org.opencontainers.image.description="ExLlamaV3 + TabbyAPI CUDA 12.8.1 inference image (Ampere sm_86)"
