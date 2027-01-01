@@ -26,7 +26,7 @@ if [ "${uid_gid}" != "1000:1000" ]; then
   exit 1
 fi
 
-echo "==> [2/3] Verifying pi-roam and gh CLIs under read-only rootfs"
+echo "==> [2/3] Verifying pi-roam, npm, and gh CLIs under read-only rootfs"
 docker run --rm \
   --user 1000:1000 \
   --read-only \
@@ -36,6 +36,17 @@ docker run --rm \
   --env HOME=/tmp \
   --env TMPDIR=/tmp \
   "${IMAGE}" --help >/dev/null
+
+docker run --rm \
+  --user 1000:1000 \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --env HOME=/tmp \
+  --env TMPDIR=/tmp \
+  --entrypoint npm \
+  "${IMAGE}" --version
 
 docker run --rm \
   --user 1000:1000 \
