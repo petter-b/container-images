@@ -29,6 +29,11 @@
   ],
   "packageRules": [
     {
+      "description": "Keep nvidia/cuda on 12.8.x to match torch+cu128 and cuda-nvcc-12-8 in exl3-tabby",
+      "matchPackageNames": ["nvidia/cuda"],
+      "allowedVersions": "/^12\\.8\\./"
+    },
+    {
       "description": "Adopt new @earendil-works/pi-roam alpha releases immediately with no cooldown",
       "matchPackageNames": ["@earendil-works/pi-roam"],
       "minimumReleaseAge": "0 days"
