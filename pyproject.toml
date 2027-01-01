@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Public OCI container images with strict CI, supply-chain attestations, and Renovate automation."
 requires-python = ">=3.15,<3.16"
 dependencies = [
-    "pyyaml==6.0.2",
+    "pyyaml==6.0.5",
 ]
 
 [dependency-groups]
