@@ -2,7 +2,7 @@
 # Container image for voxd (https://github.com/petter-b/voxd):
 # Low-latency, model-swappable Rust speech server (OpenAI Audio REST + Realtime WS).
 
-ARG VOXD_REF=faf25198c959a673a6bb390031d5c303ccaebeb7
+ARG VOXD_REF=f6a7b7d8574278c15a160b0d6afcb8810c4a34e2
 
 # renovate: datasource=docker depName=rust
 FROM rust:1.100.0-slim-trixie@sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67 AS builder
